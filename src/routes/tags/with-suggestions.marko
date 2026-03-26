@@ -1,0 +1,297 @@
+export interface Input {
+  content: Marko.Body<
+    [
+      {
+        attrs: {
+          "data-suggest-id": string;
+          onInput?: (event: InputEvent) => void;
+          onKeyDown?: (event: KeyboardEvent) => void;
+          onScroll?: (event: Event) => void;
+        };
+      },
+    ]
+  >;
+  initialValue: string;
+  suggestions: string[];
+}
+
+<id/inputId>
+
+<let/textValue=input.initialValue>
+<let/startIndex=0>
+<let/endIndex=0>
+<let/suggestionIndex=-1>
+<let/deleteMode=false>
+
+<script>
+  document.addEventListener("keydown", (event) => {
+    deleteMode = event.metaKey || event.ctrlKey;
+  });
+  document.addEventListener("keyup", (event) => {
+    deleteMode = false;
+  });
+</script>
+
+<const/textCurrent=textValue.substring(startIndex, endIndex)>
+<const/suggestions=(
+  textCurrent
+    ? input.suggestions.filter(
+        (s) => s.startsWith(textCurrent) && s !== textCurrent,
+      )
+    : []
+)>
+
+<div>${deleteMode ? "delete" : "normal"}</div>
+<div.with-suggestions>
+  <div.with-suggestions__highlights/highlightsEl>
+    <if=input.highlights>
+      <${input.highlights}(textValue)/>
+    </if>
+  </div>
+
+  <div.with-suggestions__fragments/fragmentsEl>
+    ${textValue.substring(0, startIndex)}
+    <div.with-suggestions__current/cursorEl>
+      ${textValue.substring(startIndex, endIndex)}
+    </div>
+    ${textValue.substring(endIndex)}
+  </div>
+
+  <div.with-suggestions__input>
+    <${input.content} attrs={
+      "data-suggest-id": inputId,
+      onClick(event) {
+        if (!event.metaKey && !event.ctrlKey) {
+          return;
+        }
+
+        const { selectionStart, value } = this as unknown as HTMLInputElement;
+
+        // walk backwards to find start of current word
+        let xstartIndex = Math.max(selectionStart - 1, 0);
+        while (xstartIndex >= 0 && value.charAt(xstartIndex) !== ",") {
+          xstartIndex--;
+        }
+        xstartIndex++;
+
+        // walk forwards to find end of the current word
+        let xendIndex = selectionStart;
+        while (xendIndex < value.length - 1 && value.charAt(xendIndex) !== ",") {
+          xendIndex++;
+        }
+
+        // consume next comma
+        xendIndex++;
+
+        // unless at end, then consume previous comma
+        if (xendIndex === value.length) {
+          xstartIndex--;
+        }
+
+        // remove current word
+        const newValue = [
+          value.substring(0, xstartIndex),
+          value.substring(xendIndex),
+        ].join("");
+
+        console.log(newValue);
+
+        textValue = newValue;
+      },
+      onKeyDown(event: KeyboardEvent) {
+        switch (event.key) {
+          case "Tab":
+            if (suggestions.length) {
+              event.preventDefault();
+              if (event.shiftKey) {
+                suggestionIndex = (suggestionIndex + 1) % suggestions.length;
+              } else {
+                suggestionIndex = (suggestionIndex - 1 + suggestions.length) % suggestions.length;
+              }
+            }
+            break;
+          case "ArrowDown":
+            if (suggestions.length) {
+              event.preventDefault();
+              suggestionIndex = (suggestionIndex + 1) % suggestions.length;
+            }
+            break;
+          case "ArrowUp":
+            if (suggestions.length) {
+              event.preventDefault();
+              suggestionIndex = (suggestionIndex - 1 + suggestions.length) % suggestions.length;
+            }
+            break;
+          case "Enter":
+            if (suggestionIndex === -1) {
+              break;
+            }
+
+            event.preventDefault();
+            const selection = suggestions[suggestionIndex];
+            textValue = [
+              textValue.substring(0, startIndex),
+              selection,
+              textValue.substring(endIndex),
+            ].join("");
+
+            const el = this as unknown as HTMLInputElement;
+            el.selectionStart = el.selectionEnd = startIndex + selection.length;
+
+            endIndex = el.selectionEnd;
+            suggestionIndex = -1;
+            break;
+          default:
+            suggestionIndex = -1;
+            break;
+        }
+        setTimeout(() => {
+          document
+            .querySelector(".with-suggestions__suggestion--selected")
+            ?.scrollIntoView();
+        }, 0);
+      },
+      onKeyUp(event: KeyboardEvent) {
+        const { selectionStart, value } = this as unknown as HTMLInputElement;
+
+        // walk backwards to find start of current word
+        startIndex = Math.max(selectionStart - 1, 0);
+        while (startIndex >= 0 && value.charAt(startIndex) !== ",") {
+          startIndex--;
+        }
+        startIndex++;
+
+        // walk forwards to find end of the current word
+        endIndex = selectionStart;
+        while (endIndex < value.length && value.charAt(endIndex) !== ",") {
+          endIndex++;
+        }
+
+        setTimeout(() => {
+          const { height, left, top } = cursorEl().getBoundingClientRect();
+          suggestionsEl().style.top = `${top + height}px`;
+          suggestionsEl().style.left = `${left}px`;
+          const { scrollTop } = this as unknown as HTMLInputElement;
+          fragmentsEl().scrollTop = highlightsEl().scrollTop = scrollTop;
+        }, 0);
+      },
+      onBlur() {
+        startIndex = endIndex = 0;
+      },
+      onScroll() {
+        const el = this as unknown as HTMLInputElement;
+        fragmentsEl().scrollTop = highlightsEl().scrollTop = el.scrollTop;
+      },
+      value: textValue,
+      valueChange(newValue: string) {
+        textValue = newValue;
+      },
+    }/>
+  </div>
+
+  <div.with-suggestions__suggestions/suggestionsEl>
+    <for|suggestion, index| of=suggestions>
+      <div.with-suggestions__suggestion.${
+        index === suggestionIndex && "with-suggestions__suggestion--selected"
+      }>
+        ${suggestion}
+      </div>
+    </for>
+  </div>
+</div>
+
+<script>
+  const textEl = document.querySelector(
+    `[data-suggest-id=${inputId}]`,
+  ) as HTMLInputElement;
+  const styles = window.getComputedStyle(textEl);
+  [
+    "border",
+    "box-sizing",
+    "font-family",
+    "font-size",
+    "font-weight",
+    "letter-spacing",
+    "line-height",
+    "height",
+    "padding",
+    "text-decoration",
+    "text-indent",
+    "text-transform",
+    "white-space",
+    "word-spacing",
+    "overflow-wrap",
+  ].forEach((property) => {
+    fragmentsEl().style.setProperty(
+      property,
+      `${styles[property as keyof CSSStyleDeclaration]}`,
+    );
+    highlightsEl().style.setProperty(
+      property,
+      `${styles[property as keyof CSSStyleDeclaration]}`,
+    );
+  });
+  fragmentsEl().style.borderColor = highlightsEl().style.borderColor = "transparent";
+  const observer = new ResizeObserver(() => {
+    fragmentsEl().style.height = highlightsEl().style.height = `${textEl.clientHeight}px`;
+  });
+  observer.observe(textEl);
+  $signal.onabort = () => {
+    observer.disconnect();
+  };
+</script>
+
+<style.scss>
+  .with-suggestions {
+    position: relative;
+
+    &__highlights,
+    &__fragments {
+      background: transparent;
+      height: 100%;
+      left: 0;
+      overflow: hidden;
+      position: absolute;
+      top: 0;
+      white-space: pre-wrap;
+      width: 100%;
+    }
+
+    &__current {
+      background: salmon;
+      display: inline-block;
+      white-space: pre-wrap;
+    }
+
+    &__input {
+      input,
+      textarea {
+        background: transparent;
+        position: relative;
+        width: 100%;
+      }
+
+      textarea {
+        line-height: 1.5;
+      }
+    }
+
+    &__suggestions {
+      display: inline-block;
+      font-family: monospace;
+      max-height: 10rem;
+      max-width: 10rem;
+      overflow: auto;
+      position: fixed;
+      z-index: 1;
+    }
+
+    &__suggestion {
+      background: pink;
+
+      &--selected {
+        background: orange;
+      }
+    }
+  }
+</style>

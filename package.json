@@ -1,0 +1,19 @@
+{
+  "name": "marko6-suggestions",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "marko-run build",
+    "dev": "marko-run",
+    "preview": "marko-run preview"
+  },
+  "dependencies": {
+    "@marko/run": "^0.9.6",
+    "@marko/vite": "^6.0.1",
+    "marko": "^6.0.160"
+  },
+  "devDependencies": {
+    "sass-embedded": "^1.98.0"
+  }
+}

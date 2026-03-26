@@ -1,0 +1,21 @@
+<let/suggestions=["alpha", "alpha-one", "bravo", "charlie"]>
+<with-suggestions|{ attrs }|
+  initialValue="aaa,bbb,ccc"
+  suggestions=suggestions
+>
+  <@highlights|value|>
+    <for|word, index| of=value.split(",")>
+      <if=(index>0)>
+        ,
+      </if>
+      <if=(!suggestions.find((s) => s === word))>
+        <mark.foo>${word}</mark>
+      </if>
+      <else>
+        ${word}
+      </else>
+    </for>
+  </@highlights>
+
+  <input ...attrs autocomplete="off" name="suggest" spellcheck="false">
+</with-suggestions>
